@@ -65,6 +65,13 @@ public partial class PlayerScreen : Control
     /// <summary>Ô đã có bản lưu vừa bấm một lần — bấm lần nữa mới ghi đè.</summary>
     private string? _armedSlot;
 
+    private ProgressStore _progressStore = null!;
+    private PlayerProgress _progress = new();
+    private PanelContainer _collectionPanel = null!;
+    private VBoxContainer _collectionBox = null!;
+    private TextureRect _cgViewer = null!;
+    private TextureRect _endingCg = null!;
+
     public override void _Ready()
     {
         MouseFilter = MouseFilterEnum.Stop;
@@ -105,6 +112,9 @@ public partial class PlayerScreen : Control
         var loadButton = new Button { Text = "Tải…", FocusMode = FocusModeEnum.None, TooltipText = "Chơi tiếp từ một ô đã lưu (F9: tải nhanh)" };
         loadButton.Pressed += () => OpenSlotPanel(saving: false);
         topRow.AddChild(loadButton);
+        var collectionButton = new Button { Text = "Bộ sưu tập…", FocusMode = FocusModeEnum.None, TooltipText = "Các kết thúc và ảnh CG đã mở khoá" };
+        collectionButton.Pressed += OpenCollection;
+        topRow.AddChild(collectionButton);
         _closeButton = new Button { Text = "✕ Đóng  (Esc)", FocusMode = FocusModeEnum.None };
         _closeButton.Pressed += () => _onClose();
         topRow.AddChild(_closeButton);
@@ -135,11 +145,15 @@ public partial class PlayerScreen : Control
         BuildChoiceBox();
         BuildEndingPanel();
         BuildSlotPanel();
+        BuildCollectionPanel();
 
         // Bản lưu nằm trong thư mục dữ liệu của app trên máy này, tách theo id dự
         // án — không nằm trong thư mục dự án (xem SaveStore vì sao).
         var projectKey = string.IsNullOrEmpty(_loaded.Project.Id) ? "du_an" : _loaded.Project.Id;
-        _saves = new SaveStore(new DiskFileSystem(Path.Combine(OS.GetUserDataDir(), "saves", projectKey)));
+        var saveFs = new DiskFileSystem(Path.Combine(OS.GetUserDataDir(), "saves", projectKey));
+        _saves = new SaveStore(saveFs);
+        _progressStore = new ProgressStore(saveFs);
+        _progress = _progressStore.Read();
 
         _bgmPlayer = new AudioStreamPlayer();
         _sfxPlayer = new AudioStreamPlayer();
@@ -210,6 +224,17 @@ public partial class PlayerScreen : Control
 
         if (ev is InputEventKey { Pressed: true } key)
         {
+            if (_collectionPanel.Visible)
+            {
+                if (!key.Echo && key.Keycode == Key.Escape)
+                {
+                    if (_cgViewer.Visible) _cgViewer.Visible = false;
+                    else CloseCollection();
+                }
+                GetViewport().SetInputAsHandled();
+                return;
+            }
+
             if (_slotPanel.Visible)
             {
                 if (key.Keycode == Key.Escape) CloseSlotPanel();
@@ -255,7 +280,7 @@ public partial class PlayerScreen : Control
 
         if (ev is InputEventMouseButton { Pressed: true } mouse)
         {
-            if (_choiceBox.Visible || _endingPanel.Visible || _slotPanel.Visible) return;
+            if (_choiceBox.Visible || _endingPanel.Visible || _slotPanel.Visible || _collectionPanel.Visible) return;
             if (_topRow.GetGlobalRect().HasPoint(mouse.Position)) return;
 
             if (mouse.ButtonIndex is MouseButton.Left or MouseButton.WheelDown)
@@ -487,8 +512,22 @@ public partial class PlayerScreen : Control
         _bgmPlayer.Stop();
         _bgmSrc = null;
 
+        if (!string.IsNullOrEmpty(ending.Cg)) _endingCg.Texture = StageRenderer.LoadTexture(Path.Combine(_projectDir, ending.Cg));
+        else _endingCg.Texture = null;
+
         _endingPanel.Visible = true;
         _endingLabel.Text = $"★ {ending.Name[_loaded.Project.PrimaryLocale] ?? ending.DisplayName}";
+
+        if (!_progress.Unlock(_graph.Id, ending.Id, DateTimeOffset.Now)) return;
+        try
+        {
+            _progressStore.Write(_progress);
+            ToastLayer.Show("Đã mở khoá kết thúc mới — xem trong Bộ sưu tập", ToastLayer.Kind.Ok);
+        }
+        catch (Exception ex)
+        {
+            ToastLayer.Show($"Không ghi được tiến độ: {ex.Message}", ToastLayer.Kind.Error);
+        }
     }
 
     private void ShowStopped(string message)
@@ -577,6 +616,7 @@ public partial class PlayerScreen : Control
         }
 
         CloseSlotPanel();
+        CloseCollection();
         _choiceBox.Visible = false;
         _endingPanel.Visible = false;
         _stage.SkipAnimations();
@@ -624,6 +664,7 @@ public partial class PlayerScreen : Control
             ToastLayer.Show("Chỗ này chưa lưu được — chỉ lưu được giữa cảnh hoặc lúc đang chọn.", ToastLayer.Kind.Error);
             return;
         }
+        CloseCollection();
         _slotSaving = saving;
         _armedSlot = null;
         _slotTitle.Text = saving ? "Lưu vào ô nào?" : "Chơi tiếp từ ô nào?";
@@ -701,6 +742,85 @@ public partial class PlayerScreen : Control
         if (string.IsNullOrEmpty(text)) return " ";
         var oneLine = text.ReplaceLineEndings(" ");
         return oneLine.Length <= 26 ? oneLine : oneLine[..25] + "…";
+    }
+
+    // ---------- bộ sưu tập: kết thúc và CG ----------
+
+    private void OpenCollection()
+    {
+        CloseSlotPanel();
+        _cgViewer.Visible = false;
+        RebuildCollection();
+        _collectionPanel.Visible = true;
+    }
+
+    private void CloseCollection()
+    {
+        _cgViewer.Visible = false;
+        _collectionPanel.Visible = false;
+    }
+
+    private void RebuildCollection()
+    {
+        foreach (var child in _collectionBox.GetChildren())
+        {
+            _collectionBox.RemoveChild(child);
+            child.QueueFree();
+        }
+
+        var locale = _loaded.Project.PrimaryLocale;
+        var endings = _progress.ListEndings(_loaded);
+        AddCollectionTitle($"Kết thúc  ({endings.Count(e => e.Unlocked)}/{endings.Count})");
+        foreach (var entry in endings)
+        {
+            // Giấu tên kết thúc chưa đạt, tên thường tiết lộ luôn truyện đi tới đâu.
+            var label = new Label { Text = entry.Unlocked ? $"★  {entry.Ending.Name[locale] ?? entry.Ending.DisplayName}" : "☆  ???" };
+            label.AddThemeColorOverride("font_color", entry.Unlocked ? Palette.Text : Palette.Text3);
+            _collectionBox.AddChild(label);
+        }
+
+        var cgs = _progress.ListCgs(_loaded);
+        AddCollectionTitle($"Gallery  ({cgs.Count(c => c.Unlocked)}/{cgs.Count})");
+        if (cgs.Count == 0)
+        {
+            var empty = new Label { Text = "Chưa có ảnh nào — chọn ảnh CG cho node Kết thúc ở tab Cốt truyện." };
+            empty.AddThemeColorOverride("font_color", Palette.Text3);
+            _collectionBox.AddChild(empty);
+            return;
+        }
+
+        var grid = new GridContainer { Columns = 4 };
+        grid.AddThemeConstantOverride("h_separation", 10);
+        grid.AddThemeConstantOverride("v_separation", 10);
+        _collectionBox.AddChild(grid);
+        foreach (var cg in cgs)
+        {
+            var texture = cg.Unlocked ? StageRenderer.LoadTexture(Path.Combine(_projectDir, cg.Src)) : null;
+            var btn = new Button
+            {
+                Text = !cg.Unlocked ? "???" : texture is null ? "(thiếu file)" : "",
+                Icon = texture,
+                ExpandIcon = true,
+                IconAlignment = HorizontalAlignment.Center,
+                FocusMode = FocusModeEnum.None,
+                Disabled = texture is null,
+                CustomMinimumSize = new Vector2(200, 120),
+            };
+            btn.Pressed += () =>
+            {
+                _cgViewer.Texture = texture;
+                _cgViewer.Visible = true;
+            };
+            grid.AddChild(btn);
+        }
+    }
+
+    private void AddCollectionTitle(string text)
+    {
+        var title = new Label { Text = text };
+        title.AddThemeColorOverride("font_color", Palette.NodeEnding);
+        title.AddThemeFontSizeOverride("font_size", 22);
+        _collectionBox.AddChild(title);
     }
 
     // ---------- biến / điều kiện ----------
@@ -798,6 +918,15 @@ public partial class PlayerScreen : Control
         _endingPanel.SetAnchorsPreset(LayoutPreset.FullRect);
         _endingPanel.AddThemeStyleboxOverride("panel", new StyleBoxFlat { BgColor = new Color(0.03f, 0.03f, 0.05f, 0.92f) });
 
+        _endingCg = new TextureRect
+        {
+            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+            StretchMode = TextureRect.StretchModeEnum.KeepAspectCovered,
+            ClipContents = true,
+            MouseFilter = MouseFilterEnum.Ignore,
+        };
+        _endingPanel.AddChild(_endingCg);
+
         var box = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
         box.SetAnchorsPreset(LayoutPreset.FullRect);
         _endingPanel.AddChild(box);
@@ -805,7 +934,14 @@ public partial class PlayerScreen : Control
         _endingLabel = new Label { HorizontalAlignment = HorizontalAlignment.Center };
         _endingLabel.AddThemeColorOverride("font_color", Palette.NodeEnding);
         _endingLabel.AddThemeFontSizeOverride("font_size", 26);
+        // Viền tối để tên kết thúc vẫn đọc được khi nằm đè lên ảnh CG sáng.
+        _endingLabel.AddThemeColorOverride("font_outline_color", Palette.Bg);
+        _endingLabel.AddThemeConstantOverride("outline_size", 10);
         box.AddChild(_endingLabel);
+
+        var collectionBtn = new Button { Text = "Bộ sưu tập", SizeFlagsHorizontal = SizeFlags.ShrinkCenter };
+        collectionBtn.Pressed += OpenCollection;
+        box.AddChild(collectionBtn);
 
         var closeBtn = new Button { Text = "Đóng", SizeFlagsHorizontal = SizeFlags.ShrinkCenter };
         closeBtn.Pressed += () => _onClose();
@@ -846,5 +982,47 @@ public partial class PlayerScreen : Control
         box.AddChild(cancel);
 
         _overlay.AddChild(_slotPanel);
+    }
+
+    private void BuildCollectionPanel()
+    {
+        _collectionPanel = new PanelContainer { Visible = false };
+        _collectionPanel.SetAnchorsPreset(LayoutPreset.FullRect);
+        _collectionPanel.AddThemeStyleboxOverride("panel", new StyleBoxFlat { BgColor = new Color(0.03f, 0.03f, 0.05f, 0.96f) });
+
+        var margin = new MarginContainer();
+        foreach (var side in new[] { "left", "right", "top", "bottom" }) margin.AddThemeConstantOverride($"margin_{side}", 28);
+        _collectionPanel.AddChild(margin);
+
+        var outer = new VBoxContainer();
+        outer.AddThemeConstantOverride("separation", 12);
+        margin.AddChild(outer);
+
+        var scroll = new ScrollContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
+        outer.AddChild(scroll);
+        _collectionBox = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        _collectionBox.AddThemeConstantOverride("separation", 8);
+        scroll.AddChild(_collectionBox);
+
+        var close = new Button { Text = "Đóng  (Esc)", SizeFlagsHorizontal = SizeFlags.ShrinkCenter, FocusMode = FocusModeEnum.None };
+        close.Pressed += CloseCollection;
+        outer.AddChild(close);
+
+        // Thêm sau cùng để PanelContainer vẽ ảnh phủ lên cả danh sách.
+        _cgViewer = new TextureRect
+        {
+            Visible = false,
+            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+            StretchMode = TextureRect.StretchModeEnum.KeepAspectCovered,
+            ClipContents = true,
+            MouseFilter = MouseFilterEnum.Stop,
+        };
+        _cgViewer.GuiInput += ev =>
+        {
+            if (ev is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }) _cgViewer.Visible = false;
+        };
+        _collectionPanel.AddChild(_cgViewer);
+
+        _overlay.AddChild(_collectionPanel);
     }
 }

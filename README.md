@@ -41,13 +41,14 @@ bằng GPU, không có HTML hay webview ở bất kỳ đâu.
   nền, zoom chậm, và mưa / tuyết / hoa anh đào / bụi / bong bóng. Chọn trong
   trình soạn cảnh là thấy ngay chuyển động y như lúc chơi
 - Chơi thử trong app, có ảnh, nhạc, biến và rẽ nhánh theo lựa chọn
+- Lưu / tải trong lúc chơi (9 ô, lưu nhanh F5, tải nhanh F9)
+- Bộ sưu tập: danh sách kết thúc và Gallery ảnh CG, mở khoá dần khi chơi
 - Trợ lý AI bên cạnh: đọc hiểu cả dự án, cùng lên ý tưởng, trau chuốt lời
   thoại, gợi ý rẽ nhánh. Dùng API key của chính bạn (Claude, ChatGPT, Gemini,
   DeepSeek, OpenRouter, Grok hoặc Ollama chạy trên máy); AI chỉ đề xuất, bạn
   duyệt rồi mới ghi
 
-**Chưa có:** save/load trong game, Gallery
-và Ending List, xuất game ra `.exe`/web, đa ngôn ngữ đầy đủ.
+**Chưa có:** xuất game ra `.exe`/web, đa ngôn ngữ đầy đủ.
 
 Chi tiết từng chặng: [`docs/LO-TRINH.md`](docs/LO-TRINH.md).
 

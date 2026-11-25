@@ -14,7 +14,7 @@ namespace VNdev.App;
 /// </summary>
 public static class NodeInspector
 {
-    public static void Populate(VBoxContainer container, ProjectData project, StoryGraph graph, StoryNode node, Action onChanged, Action<string>? onOpenScene = null, Action? onSetEntry = null)
+    public static void Populate(VBoxContainer container, ProjectData project, StoryGraph graph, StoryNode node, Action onChanged, Action<string>? onOpenScene = null, Action? onSetEntry = null, IReadOnlyList<string>? cgImages = null)
     {
         foreach (var child in container.GetChildren()) child.QueueFree();
 
@@ -81,6 +81,7 @@ public static class NodeInspector
                     ending.Name[locale] = text;
                     onChanged();
                 });
+                PopulateCg(container, ending, cgImages ?? Array.Empty<string>(), onChanged);
                 break;
 
             case CommentNode comment:
@@ -212,6 +213,25 @@ public static class NodeInspector
             onChanged();
         };
         container.AddChild(add);
+    }
+
+    private static void PopulateCg(VBoxContainer container, EndingNode ending, IReadOnlyList<string> images, Action onChanged)
+    {
+        // Ảnh đang chọn mà file đã mất vẫn phải có trong danh sách, không thì ô
+        // chọn hiện "không có" trong khi dự án vẫn trỏ tới nó.
+        var choices = images.ToList();
+        if (!string.IsNullOrEmpty(ending.Cg) && !choices.Contains(ending.Cg)) choices.Add(ending.Cg);
+
+        var button = new OptionButton { ClipText = true };
+        button.AddItem("(không có)");
+        foreach (var path in choices) button.AddItem(images.Contains(path) ? path.Split('/')[^1] : $"{path} (thiếu file)");
+        button.Selected = string.IsNullOrEmpty(ending.Cg) ? 0 : choices.IndexOf(ending.Cg) + 1;
+        button.ItemSelected += idx =>
+        {
+            ending.Cg = idx == 0 ? null : choices[(int)idx - 1];
+            onChanged();
+        };
+        AddLabeled(container, "Ảnh CG mở khoá (từ assets/backgrounds)", button);
     }
 
     private static void PopulateCondition(VBoxContainer container, ProjectData project, ConditionNode condition, Action onChanged)

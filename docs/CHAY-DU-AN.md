@@ -152,6 +152,13 @@ là khung hình diễn đúng chuyển động từ dòng trước sang — y nh
 Nút **▶ Chơi thử** góc trên phải, hoặc **F5**. Bấm chuột, Space hoặc Enter để sang dòng.
 Bấm **✕ Đóng** để thoát.
 
+**Lưu / tải:** nút **Lưu…** và **Tải…** có 9 ô; đang chơi thì **F5** lưu nhanh,
+**F9** tải nhanh.
+
+**Bộ sưu tập:** nút **Bộ sưu tập…** liệt kê các kết thúc và ảnh CG. Cái chưa đạt
+hiện `???`. Muốn có ảnh CG, chép ảnh vào `assets/backgrounds`, chọn node **Kết
+thúc** ở tab Cốt truyện rồi chọn ảnh trong panel bên phải.
+
 ## 7. Lưu và hoàn tác
 
 Không cần bấm lưu: mọi thay đổi được ghi xuống file JSON ngay khi bạn sửa.
@@ -255,6 +262,6 @@ nhà cung cấp đó.
 
 ## Chưa có
 
-- Save/Load trong game, Gallery, Ending List
+- Ảnh thu nhỏ trên ô lưu
 - Xuất game ra `.exe` và web
 - Đa ngôn ngữ đầy đủ

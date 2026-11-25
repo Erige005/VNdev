@@ -329,7 +329,7 @@ public sealed partial class ProjectTools
             ConditionNode c => new { id = n.Id, type = "condition", label = n.Label, condition = ConditionText(c.Condition), whenTrue = c.WhenTrue, whenFalse = c.WhenFalse },
             VariableNode v => new { id = n.Id, type = "variable", label = n.Label, effects = v.Effects.Select(EffectText), next = v.Next },
             JumpNode j => new { id = n.Id, type = "jump", label = n.Label, target = j.Target },
-            EndingNode e => new { id = n.Id, type = "ending", label = n.Label, name = e.Name[Locale] },
+            EndingNode e => new { id = n.Id, type = "ending", label = n.Label, name = e.Name[Locale], cg = e.Cg },
             CommentNode c => new { id = n.Id, type = "comment", text = c.Text },
             _ => new { id = n.Id, type = "unknown" },
         })).ToList();

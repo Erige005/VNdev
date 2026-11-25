@@ -113,6 +113,7 @@ public sealed partial class ProjectTools
             ["condition"] = condition.DeepClone(),
             ["effects"] = Arr(effect, "variable: các thay đổi biến"),
             ["name"] = Str("ending: tên kết thúc"),
+            ["cg"] = Str("ending: ảnh CG mở khoá trong Gallery, đường dẫn ảnh nền từ list_assets; chuỗi rỗng để bỏ"),
             ["text"] = Str("comment: nội dung ghi chú"),
         };
         var addNode = new JsonObject(nodeFields.Select(kv => KeyValuePair.Create(kv.Key, kv.Value?.DeepClone())))
@@ -786,6 +787,7 @@ public sealed partial class ProjectTools
         {
             throw new ToolInputException($"Không có cảnh \"{scene}\" — tạo bằng create_scene trước.");
         }
+        if (type is "ending" or nameof(EndingNode)) CheckAsset(NullIfEmpty(OptArg(n, "cg")), AssetIndex.Backgrounds(_session.Fs), "ảnh CG");
         if (n["options"] is JsonArray opts)
         {
             spec.Options = opts.Select(o => (JsonObject)o!)
@@ -836,7 +838,10 @@ public sealed partial class ProjectTools
                 break;
             case ConditionNode cn when spec.Condition is not null: cn.Condition = spec.Condition; break;
             case VariableNode v when spec.Effects is not null: v.Effects = spec.Effects; break;
-            case EndingNode e when OptArg(n, "name") is { } name: e.Name[Locale] = name; break;
+            case EndingNode e:
+                if (OptArg(n, "name") is { } name) e.Name[Locale] = name;
+                if (OptArg(n, "cg") is { } cg) e.Cg = NullIfEmpty(cg);
+                break;
             case CommentNode cm when OptArg(n, "text") is { } text: cm.Text = text; break;
         }
     }
@@ -898,12 +903,20 @@ public sealed partial class ProjectTools
                 "choice" => $"\"{OptArg(s.Raw, "prompt")}\" — {string.Join(" / ", s.Options?.Select(o => o.Text) ?? Array.Empty<string>())}",
                 "condition" => s.Condition is CompareCondition cc ? $"{cc.Variable} {cc.Op} {cc.Value}" : "",
                 "variable" => string.Join(", ", s.Effects?.Select(EffectText) ?? Array.Empty<string>()),
-                "ending" => OptArg(s.Raw, "name") ?? "",
+                "ending" => $"{OptArg(s.Raw, "name")}{(NullIfEmpty(OptArg(s.Raw, "cg")) is { } cg ? $", CG: {cg}" : "")}",
                 _ => OptArg(s.Raw, "text") ?? "",
             };
             diff.Add(new(DiffKind.Added, $"+ node {s.Type}: {OptArg(s.Raw, "label") ?? ""} {detail}".Trim()));
         }
-        foreach (var (id, _) in updates) diff.Add(new(DiffKind.Note, $"sửa node {graph.Find(id)!.DisplayName}"));
+        foreach (var (id, s) in updates)
+        {
+            diff.Add(new(DiffKind.Note, $"sửa node {graph.Find(id)!.DisplayName}"));
+            if (graph.Find(id) is EndingNode e && OptArg(s.Raw, "cg") is { } cg)
+            {
+                diff.Add(new(DiffKind.Removed, $"   CG: {e.Cg ?? "(không)"}"));
+                diff.Add(new(DiffKind.Added, $"   CG: {NullIfEmpty(cg) ?? "(không)"}"));
+            }
+        }
         foreach (var d in deletes) diff.Add(new(DiffKind.Removed, $"xoá node {graph.Find(d)!.DisplayName}"));
         foreach (var l in links)
         {

@@ -1014,7 +1014,7 @@ public partial class EditorScreen : Control
             // Vẽ lại panel để nút đổi thành nhãn "Điểm bắt đầu" — người dùng
             // cần thấy ngay là thao tác đã ăn.
             OnSelectionChanged(node);
-        });
+        }, AssetIndex.Backgrounds(_session.Fs));
     }
 
     private void AddNode(StoryNode node)
