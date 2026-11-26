@@ -153,7 +153,7 @@ Nút **▶ Chơi thử** góc trên phải, hoặc **F5**. Bấm chuột, Space 
 Bấm **✕ Đóng** để thoát.
 
 **Lưu / tải:** nút **Lưu…** và **Tải…** có 9 ô; đang chơi thì **F5** lưu nhanh,
-**F9** tải nhanh.
+**F9** tải nhanh. Mỗi ô có ảnh thu nhỏ của khung hình lúc lưu.
 
 **Bộ sưu tập:** nút **Bộ sưu tập…** liệt kê các kết thúc và ảnh CG. Cái chưa đạt
 hiện `???`. Muốn có ảnh CG, chép ảnh vào `assets/backgrounds`, chọn node **Kết
@@ -262,6 +262,5 @@ nhà cung cấp đó.
 
 ## Chưa có
 
-- Ảnh thu nhỏ trên ô lưu
 - Xuất game ra `.exe` và web
 - Đa ngôn ngữ đầy đủ

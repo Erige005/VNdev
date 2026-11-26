@@ -64,6 +64,9 @@ public partial class PlayerScreen : Control
     private bool _slotSaving;
     /// <summary>Ô đã có bản lưu vừa bấm một lần — bấm lần nữa mới ghi đè.</summary>
     private string? _armedSlot;
+    private string _saveDir = "";
+    /// <summary>Ảnh sân khấu chụp lúc mở bảng lưu — chụp lúc bấm ô thì dính cả bảng ô lưu vào ảnh.</summary>
+    private Image? _pendingThumb;
 
     private ProgressStore _progressStore = null!;
     private PlayerProgress _progress = new();
@@ -150,7 +153,8 @@ public partial class PlayerScreen : Control
         // Bản lưu nằm trong thư mục dữ liệu của app trên máy này, tách theo id dự
         // án — không nằm trong thư mục dự án (xem SaveStore vì sao).
         var projectKey = string.IsNullOrEmpty(_loaded.Project.Id) ? "du_an" : _loaded.Project.Id;
-        var saveFs = new DiskFileSystem(Path.Combine(OS.GetUserDataDir(), "saves", projectKey));
+        _saveDir = Path.Combine(OS.GetUserDataDir(), "saves", projectKey);
+        var saveFs = new DiskFileSystem(_saveDir);
         _saves = new SaveStore(saveFs);
         _progressStore = new ProgressStore(saveFs);
         _progress = _progressStore.Read();
@@ -571,7 +575,7 @@ public partial class PlayerScreen : Control
         };
     }
 
-    private bool TrySave(string slot)
+    private bool TrySave(string slot, Image? thumb = null)
     {
         if (!CanSave)
         {
@@ -581,6 +585,7 @@ public partial class PlayerScreen : Control
         try
         {
             _saves.Write(slot, Snapshot());
+            WriteThumb(slot, thumb ?? CaptureStage());
             return true;
         }
         catch (Exception ex)
@@ -589,6 +594,42 @@ public partial class PlayerScreen : Control
             return false;
         }
     }
+
+    // Ảnh thu nhỏ là file PNG nằm cạnh bản lưu chứ không nhét vào JSON: lõi chỉ
+    // đọc ghi chữ qua IFileSystem, và ảnh mất thì ô lưu vẫn dùng được bình thường.
+    private string ThumbPath(string slot) => Path.Combine(_saveDir, $"{slot}.thumb.png");
+
+    /// <summary>Chụp đúng khung sân khấu (kèm hộp thoại) đang hiện, thu về cỡ nhỏ.</summary>
+    private Image? CaptureStage()
+    {
+        var full = GetViewport().GetTexture()?.GetImage();
+        if (full is null || full.IsEmpty()) return null;
+
+        var rect = (Rect2I)_stage.GetGlobalRect();
+        rect = rect.Intersection(new Rect2I(Vector2I.Zero, full.GetSize()));
+        if (rect.Size.X <= 0 || rect.Size.Y <= 0) return null;
+
+        var image = full.GetRegion(rect);
+        const int width = 320;
+        image.Resize(width, Math.Max(1, width * rect.Size.Y / rect.Size.X), Image.Interpolation.Bilinear);
+        return image;
+    }
+
+    private void WriteThumb(string slot, Image? image)
+    {
+        var path = ThumbPath(slot);
+        // Không chụp được thì xoá ảnh cũ, để ô lưu không hiện cảnh của lần lưu trước.
+        if (image is null)
+        {
+            if (File.Exists(path)) File.Delete(path);
+            return;
+        }
+        Directory.CreateDirectory(_saveDir);
+        image.SavePng(path);
+    }
+
+    private ImageTexture? LoadThumb(string slot)
+        => File.Exists(ThumbPath(slot)) ? StageRenderer.LoadTexture(ThumbPath(slot)) : null;
 
     private void QuickSave()
     {
@@ -667,6 +708,7 @@ public partial class PlayerScreen : Control
         CloseCollection();
         _slotSaving = saving;
         _armedSlot = null;
+        _pendingThumb = saving ? CaptureStage() : null;
         _slotTitle.Text = saving ? "Lưu vào ô nào?" : "Chơi tiếp từ ô nào?";
         RebuildSlots();
         _slotPanel.Visible = true;
@@ -675,6 +717,7 @@ public partial class PlayerScreen : Control
     private void CloseSlotPanel()
     {
         _slotPanel.Visible = false;
+        _pendingThumb = null;
         _armedSlot = null;
     }
 
@@ -707,7 +750,12 @@ public partial class PlayerScreen : Control
                 // để ô đó luôn là "lần F5 gần nhất", không lẫn với lưu tay.
                 Disabled = _slotSaving ? slot == SaveStore.QuickSlot : save is null,
                 TooltipText = save?.Preview ?? "",
+                Icon = save is null ? null : LoadThumb(slot),
+                ExpandIcon = true,
+                IconAlignment = HorizontalAlignment.Center,
+                VerticalIconAlignment = VerticalAlignment.Top,
             };
+            if (btn.Icon is not null) btn.CustomMinimumSize = new Vector2(0, fontSize * 12);
             btn.AddThemeFontSizeOverride("font_size", fontSize);
             if (_armedSlot == slot) btn.AddThemeColorOverride("font_color", Palette.Warn);
             btn.Pressed += () => OnSlotPressed(slot, save);
@@ -730,7 +778,7 @@ public partial class PlayerScreen : Control
             RebuildSlots();
             return;
         }
-        if (TrySave(slot))
+        if (TrySave(slot, _pendingThumb))
         {
             CloseSlotPanel();
             ToastLayer.Show(slot == SaveStore.QuickSlot ? "Đã lưu nhanh" : $"Đã lưu vào ô {slot}", ToastLayer.Kind.Ok);
