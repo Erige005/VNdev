@@ -149,8 +149,8 @@ cho sẵn animation, shader, particle, audio, và xử lý nhập liệu tiếng
 Nhật/Trung/Thái tốt. Quan trọng nhất: editor và game xuất ra dùng chung một
 engine.
 
-Các hướng đã cân nhắc và loại bỏ (Tauri + React, Python + Qt, Rust + egui,
-Avalonia, MonoGame) kèm lý do nằm trong [`CLAUDE.md`](CLAUDE.md).
+Các hướng đã cân nhắc và loại bỏ: Tauri + React, Python + Qt, Rust + egui,
+Avalonia, MonoGame.
 
 ---
 
@@ -162,4 +162,3 @@ Avalonia, MonoGame) kèm lý do nằm trong [`CLAUDE.md`](CLAUDE.md).
 | [`docs/SPEC.md`](docs/SPEC.md) | Đặc tả tính năng đầy đủ. Phần công nghệ trong đó thuộc hướng Tauri cũ đã bỏ |
 | [`docs/LO-TRINH.md`](docs/LO-TRINH.md) | Lộ trình và trạng thái từng chặng |
 | [`docs/design/ui-ux.html`](docs/design/ui-ux.html) | Bản thiết kế giao diện, mở bằng trình duyệt |
-| [`CLAUDE.md`](CLAUDE.md) | Ràng buộc kiến trúc, quy ước code, lịch sử quyết định |

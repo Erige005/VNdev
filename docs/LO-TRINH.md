@@ -21,7 +21,7 @@ hướng đi sai.
 | 6 | Biến, điều kiện, rẽ nhánh | ✅ |
 | 7 | Chơi thử ngay trong app, có ảnh và âm thanh thật | ✅ |
 | 8 | Hiệu ứng chuyển cảnh, particle, rung màn hình | ✅ |
-| 9 | Save/Load trong game, Gallery, Ending List | 🟡 Save/Load xong |
+| 9 | Save/Load trong game, Gallery, Ending List | ✅ |
 | 10 | Xuất game ra .exe và web | ❌ |
 | 11 | Trợ lý AI | ✅ |
 | 12 | Đa ngôn ngữ đầy đủ, ruby text | ❌ |
@@ -208,7 +208,21 @@ Trong màn Chơi thử: nút **Lưu…** / **Tải…** mở bảng 9 ô + ô l�
 - Bản lưu nằm trong thư mục dữ liệu app (`<user data>/saves/<id dự án>/`),
   **không** trong thư mục dự án: không lên Git, không thành bước Ctrl+Z.
 
-Còn lại của mục 9: Gallery, Ending List, ảnh thu nhỏ trên ô lưu.
+Mỗi ô lưu có ảnh thu nhỏ: chụp sân khấu (kèm hộp thoại) lúc mở bảng lưu,
+ghi `<ô>.thumb.png` cạnh bản lưu chứ không nhét vào JSON. Ảnh mất thì ô lưu vẫn
+dùng bình thường.
+
+**Bộ sưu tập** (nút **Bộ sưu tập…** trong Chơi thử): danh sách kết thúc và
+Gallery ảnh CG, cái chưa đạt hiện `???`. Ảnh CG gán cho node Kết thúc ở panel
+bên phải tab Cốt truyện.
+
+- Lõi: `PlayerProgress` ghi kết thúc đã đạt (khoá chương/node, kèm lúc đạt lần
+  đầu), `ProgressStore` đọc ghi `progress.json`; file hỏng thì đổi tên thành
+  `progress.bad.json` rồi bắt đầu lại thay vì sập.
+- Tách khỏi `SaveGame`: tải bản lưu cũ không làm mất kết thúc đã đạt sau đó.
+- Danh sách liệt kê từ dự án chứ không từ tiến độ: kết thúc bị xoá tự biến mất,
+  kết thúc mới hiện dạng chưa mở. Nhiều kết thúc chung một CG thì hiện một lần.
+  6 test.
 
 ---
 
@@ -217,22 +231,4 @@ Còn lại của mục 9: Gallery, Ending List, ảnh thu nhỏ trên ô lưu.
 Theo thứ tự đáng làm trước:
 
 1. **Xuất game** — biến dự án thành .exe chạy độc lập.
-2. **Gallery, Ending List** trong game (Save/Load đã xong).
-3. **Đa ngôn ngữ đầy đủ** — giao diện 5 thứ tiếng, ruby text cho furigana.
-
----
-
-## Cách làm việc với Claude trong VS Code
-
-Claude tự đọc `CLAUDE.md` ở gốc dự án mỗi khi mở, nên nó biết dự án là gì, đã
-quyết những gì, và không được làm gì.
-
-Để nó bám đúng hướng:
-
-- **Nói rõ đang ở chặng nào.** Ví dụ: "Làm chặng 2 trong docs/LO-TRINH.md."
-- **Bắt chạy test sau mỗi lần sửa lõi.** Một lệnh, vài giây, bắt được lỗi thật.
-- **Cập nhật file này khi xong một chặng**, đánh dấu đã làm. Đó là cách phiên
-  làm việc sau biết mình đang ở đâu.
-- **Khi đổi quyết định kiến trúc, ghi vào bảng lịch sử quyết định trong
-  `CLAUDE.md`.** Không ghi thì vài tuần sau sẽ có người đề xuất lại đúng thứ
-  đã bỏ.
+2. **Đa ngôn ngữ đầy đủ** — giao diện 5 thứ tiếng, ruby text cho furigana.

@@ -15,7 +15,7 @@ app/.godot/
 app/*.sln
 app/**/*.csproj.user
 
-# Hướng cũ đã bỏ (Tauri + React + TypeScript) — xem CLAUDE.md, không dùng nữa,
+# Hướng cũ đã bỏ (Tauri + React + TypeScript) — không dùng nữa,
 # giữ lại trên máy để tham khảo lịch sử nhưng không đưa lên kho công khai.
 /apps/
 /packages/
@@ -68,5 +68,6 @@ Thumbs.db
 npm-debug.log*
 pnpm-debug.log*
 
-# Ghi chú cá nhân cho Claude (trí nhớ các buổi chat) — không đưa lên Git
+# Ghi chú làm việc nội bộ — không đưa lên Git
+CLAUDE.md
 CLAUDE.local.md
